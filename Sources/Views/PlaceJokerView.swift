@@ -5,15 +5,11 @@ struct PlaceJokerView: View {
 
     var body: some View {
         VStack(spacing: 30) {
-            VStack(spacing: 8) {
-                Text(viewModel.attackerName)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.yellow)
-                Text("ジョーカーを置く場所を選べ")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-            }
+            Text("\(viewModel.placerName) がジョーカーを配置してください")
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
 
             HStack(spacing: 16) {
                 ForEach(0 ..< viewModel.choiceCount, id: \.self) { index in

@@ -4,6 +4,7 @@ struct HomeView: View {
     @State private var viewModel = GameViewModel()
     @State private var adManager = InterstitialAdManager()
     @State private var showSettings = false
+    @State private var showModeSelection = false
     @State private var gameStarted = false
 
     var body: some View {
@@ -17,7 +18,24 @@ struct HomeView: View {
                     gameStarted = false
                     viewModel.startNewGame()
                 })
-                .transition(.move(edge: .trailing))
+                .transition(AnyTransition.move(edge: .trailing))
+            } else if showModeSelection {
+                ModeSelectionView(
+                    onSelect: { mode in
+                        viewModel.gameMode = mode
+                        viewModel.startNewGame()
+                        showModeSelection = false
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            gameStarted = true
+                        }
+                    },
+                    onClose: {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            showModeSelection = false
+                        }
+                    }
+                )
+                .transition(AnyTransition.move(edge: .trailing))
             } else {
                 VStack(spacing: 40) {
                     Spacer()
@@ -50,11 +68,10 @@ struct HomeView: View {
                     .font(.callout)
                     .foregroundStyle(.white.opacity(0.7))
 
-                    // Start button
+                    // Start button → mode selection
                     Button {
-                        viewModel.startNewGame()
                         withAnimation(.easeInOut(duration: 0.3)) {
-                            gameStarted = true
+                            showModeSelection = true
                         }
                     } label: {
                         Text("ゲーム開始")
@@ -92,6 +109,7 @@ struct HomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: gameStarted)
+        .animation(.easeInOut(duration: 0.3), value: showModeSelection)
         .sheet(isPresented: $showSettings) {
             SettingsView(choiceCount: $viewModel.choiceCount)
         }

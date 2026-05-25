@@ -11,27 +11,24 @@ struct GameView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // PK Scoreboard (always visible)
-                PKScoreboardView(
-                    player1Results: viewModel.player1Results,
-                    player2Results: viewModel.player2Results,
-                    player1Score: viewModel.player1Score,
-                    player2Score: viewModel.player2Score,
-                    currentRound: viewModel.currentRound,
-                    isFirstHalf: viewModel.isFirstHalf,
-                    isSuddenDeath: viewModel.isSuddenDeath
-                )
-                .padding(.top, 8)
+                if viewModel.phase != .gameOver {
+                    PKScoreboardView(
+                        results: viewModel.results,
+                        currentRound: viewModel.currentRound,
+                        placerIsPlayer1: viewModel.placerIsPlayer1,
+                        phaseIsRoundResult: viewModel.phase == .roundResult
+                    )
+                    .padding(.top, 8)
+                }
 
                 Spacer()
 
-                // Phase content
                 switch viewModel.phase {
                 case .placeJoker:
                     PlaceJokerView(viewModel: viewModel)
                 case .handover:
                     HandoverView(
-                        defenderName: viewModel.defenderName,
+                        defenderName: viewModel.pickerName,
                         onReady: { viewModel.proceedToGuess() }
                     )
                 case .guess:

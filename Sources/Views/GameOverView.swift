@@ -25,15 +25,22 @@ struct GameOverView: View {
                                 )
                             )
                     } else {
-                        Text("DRAW")
+                        Text("GAME OVER")
                             .font(.system(size: 36, weight: .black, design: .rounded))
                             .foregroundStyle(.white)
                     }
 
-                    Text("\(viewModel.player1Score) - \(viewModel.player2Score)")
-                        .font(.title)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.white)
+                    HStack(spacing: 18) {
+                        scoreColumn(name: "Player 1", score: viewModel.player1Score, accent: .yellow)
+                        Text("-")
+                            .font(.system(size: 32, weight: .black, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.6))
+                        scoreColumn(name: "Player 2", score: viewModel.player2Score, accent: .green)
+                    }
+
+                    Text("\(viewModel.matchCount) マッチ・\(viewModel.gameMode.displayName)")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.7))
                 }
                 .transition(.scale.combined(with: .opacity))
 
@@ -73,6 +80,17 @@ struct GameOverView: View {
             withAnimation(.spring(duration: 0.6).delay(0.3)) {
                 showContent = true
             }
+        }
+    }
+
+    private func scoreColumn(name: String, score: Int, accent: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(name)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(accent)
+            Text("\(score)")
+                .font(.system(size: 44, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
         }
     }
 }

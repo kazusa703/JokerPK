@@ -6,42 +6,37 @@ final class GameViewModel {
     // MARK: - Settings
 
     var choiceCount: Int = 2
+    var gameMode: GameMode = .knockout
 
     // MARK: - Game State
 
     var phase: GamePhase = .placeJoker
     var currentRound: Int = 1
-    var isFirstHalf: Bool = true
+    var placerIsPlayer1: Bool = true
     var jokerPosition: Int = 0
     var results: [RoundResult] = []
     var lastPickedJoker: Bool = false
     var showInterstitialTrigger: Bool = false
 
-    /// Player 1 attacks in first half, Player 2 attacks in second half
-    var attackerName: String {
-        isFirstHalf ? "Player 1" : "Player 2"
+    var placerName: String {
+        placerIsPlayer1 ? "Player 1" : "Player 2"
     }
 
-    var defenderName: String {
-        isFirstHalf ? "Player 2" : "Player 1"
+    var pickerName: String {
+        placerIsPlayer1 ? "Player 2" : "Player 1"
     }
-
-    // MARK: - Scores
 
     var player1Score: Int {
-        results.filter { ($0.attackerIsPlayer1 && $0.attackerScored) || (!$0.attackerIsPlayer1 && !$0.attackerScored) }.count
+        results.filter { $0.placerIsPlayer1 && !$0.pickerAvoided }.count
     }
 
     var player2Score: Int {
-        results.filter { (!$0.attackerIsPlayer1 && $0.attackerScored) || ($0.attackerIsPlayer1 && !$0.attackerScored) }.count
+        results.filter { !$0.placerIsPlayer1 && !$0.pickerAvoided }.count
     }
 
-    var player1Results: [RoundResult] {
-        results.filter { $0.attackerIsPlayer1 }
-    }
-
-    var player2Results: [RoundResult] {
-        results.filter { !$0.attackerIsPlayer1 }
+    /// Match number for display: ceil(results / 2). Each match = both players have placed once.
+    var matchCount: Int {
+        max(1, (results.count + 1) / 2)
     }
 
     // MARK: - Actions
@@ -49,7 +44,7 @@ final class GameViewModel {
     func startNewGame() {
         phase = .placeJoker
         currentRound = 1
-        isFirstHalf = true
+        placerIsPlayer1 = true
         jokerPosition = 0
         results = []
         lastPickedJoker = false
@@ -70,77 +65,74 @@ final class GameViewModel {
 
         let result = RoundResult(
             roundNumber: currentRound,
-            isFirstHalf: isFirstHalf,
-            attackerIsPlayer1: isFirstHalf,
-            attackerScored: pickedJoker
+            placerIsPlayer1: placerIsPlayer1,
+            pickerAvoided: !pickedJoker
         )
         results.append(result)
         phase = .roundResult
     }
 
     func proceedToNext() {
-        if isFirstHalf {
-            // Move to second half
-            isFirstHalf = false
-            phase = .placeJoker
-        } else {
-            // Check if game should end (PK rules)
-            if shouldEndGame() {
-                phase = .gameOver
-                showInterstitialTrigger = true
-            } else {
-                // Next round
-                currentRound += 1
-                isFirstHalf = true
-                phase = .placeJoker
+        if isGameOver() {
+            phase = .gameOver
+            showInterstitialTrigger = true
+            return
+        }
 
-                // Show interstitial every 3 rounds
-                if currentRound % 3 == 1, currentRound > 1 {
-                    showInterstitialTrigger = true
-                }
-            }
+        placerIsPlayer1.toggle()
+        currentRound += 1
+        phase = .placeJoker
+
+        // Show interstitial every 5 attempts to break up sessions.
+        if currentRound % 5 == 1, currentRound > 1 {
+            showInterstitialTrigger = true
         }
     }
 
-    // MARK: - PK Rules
+    // MARK: - Win Condition
 
-    private func shouldEndGame() -> Bool {
-        // After completing both halves of a round
-        guard !isFirstHalf || results.count >= 2 else { return false }
+    private func isGameOver() -> Bool {
+        let attempts = results.count
+        guard attempts > 0 else { return false }
 
-        let completedRounds = currentRound
+        switch gameMode {
+        case .knockout:
+            // Decide only when both players have placed in this match.
+            guard attempts % 2 == 0 else { return false }
+            let last2 = Array(results.suffix(2))
+            let p1Scored = last2.first(where: { $0.placerIsPlayer1 }).map { !$0.pickerAvoided } ?? false
+            let p2Scored = last2.first(where: { !$0.placerIsPlayer1 }).map { !$0.pickerAvoided } ?? false
+            return p1Scored != p2Scored
 
-        // Basic PK: After 5 rounds, if scores differ → game over
-        if completedRounds >= 5 && player1Score != player2Score {
-            return true
-        }
+        case .pk:
+            let p1 = player1Score
+            let p2 = player2Score
+            let p1Attacks = results.filter { $0.placerIsPlayer1 }.count
+            let p2Attacks = results.filter { !$0.placerIsPlayer1 }.count
+            let p1Remaining = max(0, 5 - p1Attacks)
+            let p2Remaining = max(0, 5 - p2Attacks)
 
-        // Early termination: if one player can't catch up even if they win all remaining
-        if completedRounds < 5 {
-            let remainingRounds = 5 - completedRounds
-            if abs(player1Score - player2Score) > remainingRounds {
+            // Mathematically decided within the 5-match regulation.
+            if p1 > p2 + p2Remaining { return true }
+            if p2 > p1 + p1Remaining { return true }
+
+            // Sudden death after both have completed 5 attempts: decide at end of each extra match.
+            if p1Attacks >= 5, p2Attacks >= 5, attempts % 2 == 0, p1 != p2 {
                 return true
             }
+            return false
         }
-
-        // Sudden death: after round 5, if scores differ after a complete round
-        if completedRounds > 5 && player1Score != player2Score {
-            return true
-        }
-
-        return false
     }
 
     var winnerName: String? {
-        if player1Score > player2Score {
-            return "Player 1"
-        } else if player2Score > player1Score {
-            return "Player 2"
-        }
+        guard phase == .gameOver else { return nil }
+        if player1Score > player2Score { return "Player 1" }
+        if player2Score > player1Score { return "Player 2" }
         return nil
     }
 
-    var isSuddenDeath: Bool {
-        currentRound > 5
+    var loserName: String? {
+        guard let w = winnerName else { return nil }
+        return w == "Player 1" ? "Player 2" : "Player 1"
     }
 }

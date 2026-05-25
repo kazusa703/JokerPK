@@ -8,7 +8,6 @@ struct RoundResultView: View {
 
     var body: some View {
         VStack(spacing: 30) {
-            // Show all cards face up
             HStack(spacing: 16) {
                 ForEach(0 ..< viewModel.choiceCount, id: \.self) { index in
                     CardView(
@@ -28,7 +27,7 @@ struct RoundResultView: View {
                             .font(.title)
                             .fontWeight(.black)
                             .foregroundStyle(.red)
-                        Text("\(viewModel.attackerName) の攻撃成功！")
+                        Text("\(viewModel.placerName) のキック成功！")
                             .font(.headline)
                             .foregroundStyle(.yellow)
                     } else {
@@ -36,10 +35,13 @@ struct RoundResultView: View {
                             .font(.title)
                             .fontWeight(.black)
                             .foregroundStyle(.green)
-                        Text("\(viewModel.defenderName) が回避した！")
+                        Text("\(viewModel.pickerName) が回避！")
                             .font(.headline)
                             .foregroundStyle(.cyan)
                     }
+                    Text("次は \(viewModel.pickerName) が配置")
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.7))
                 }
                 .transition(.scale.combined(with: .opacity))
 
@@ -74,10 +76,6 @@ struct RoundResultView: View {
     }
 
     private var nextButtonText: String {
-        if viewModel.isFirstHalf {
-            return "後攻へ →"
-        } else {
-            return "次のラウンドへ →"
-        }
+        viewModel.lastPickedJoker ? "リザルトへ →" : "次のラウンドへ →"
     }
 }
